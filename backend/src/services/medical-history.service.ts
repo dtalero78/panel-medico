@@ -2,8 +2,9 @@ import historiaClinicaPostgresService from './historia-clinica-postgres.service'
 import whatsappService from './whatsapp.service';
 import postgresService from './postgres.service';
 
-// Destinatario de la alerta SST de OMEGA (WHAPI). Hoy: solo el número terminado en 2543077.
-const NOTIF_OMEGA = ['573202543077'];
+// Destinatarios de la alerta SST de OMEGA (WHAPI): Laura (573016862888) y 573202543077, los dos
+// en todos los tipos de examen.
+const NOTIF_OMEGA = ['573016862888', '573202543077'];
 
 // Destinatario de la notificación de cierre de HC de SOFTSERVE (WHAPI).
 const NOTIF_SOFTSERVE = ['573148887169'];
