@@ -1,19 +1,28 @@
 import axios from 'axios';
 
 /**
- * Servicio para enviar mensajes de WhatsApp usando WHAPI API
+ * Servicio para enviar mensajes de WhatsApp de texto libre (API de Whapi).
+ *
+ * Dos instancias (dic-2026, Whapi se desconectó):
+ * - `alertasWhatsApp`: alertas internas (OMEGA, SOFTSERVE). Salen por Thapi, el dispositivo vinculado
+ *   de la 300 en BSL-PLATAFORMA2, que responde con la misma API: THAPI_URL
+ *   (https://bsl-plataforma.com/api/thapi) y THAPI_TOKEN.
+ * - la de siempre (default): la usa POST /api/video/whatsapp/send, que NO pide sesión. Se queda en
+ *   Whapi (desconectado) a propósito: conectada a Thapi, cualquiera podría mandar mensajes desde la
+ *   300 y hacer que WhatsApp la bloquee. Antes de moverla hay que ponerle autenticación.
  */
 class WhatsAppService {
-  private readonly apiUrl = 'https://gate.whapi.cloud/messages/text';
+  private readonly apiUrl: string;
   private readonly token: string;
   private readonly maxRetries = 3;
   private readonly timeoutMs = 30000; // 30 segundos
 
-  constructor() {
-    this.token = process.env.WHAPI_TOKEN || '';
+  constructor(opciones: { url?: string; token?: string; nombre?: string } = {}) {
+    this.apiUrl = `${(opciones.url || 'https://gate.whapi.cloud').replace(/\/+$/, '')}/messages/text`;
+    this.token = opciones.token ?? process.env.WHAPI_TOKEN ?? '';
 
     if (!this.token) {
-      console.warn('⚠️  WHAPI_TOKEN no configurado - servicio de WhatsApp no disponible');
+      console.warn(`⚠️  ${opciones.nombre || 'WHAPI_TOKEN'} no configurado - servicio de WhatsApp no disponible`);
     }
   }
 
@@ -48,7 +57,7 @@ class WhatsAppService {
     const cleanPhone = phone.startsWith('+') ? phone.substring(1) : phone;
 
     try {
-      console.log(`📱 Enviando WhatsApp a: ${cleanPhone} (intento ${attempt}/${this.maxRetries})`);
+      console.log(`📱 Enviando WhatsApp a: …${cleanPhone.slice(-4)} (intento ${attempt}/${this.maxRetries})`);
 
       const response = await axios.post(
         this.apiUrl,
@@ -67,7 +76,7 @@ class WhatsAppService {
         }
       );
 
-      console.log(`✅ WhatsApp enviado exitosamente a ${cleanPhone}`);
+      console.log(`✅ WhatsApp enviado exitosamente a …${cleanPhone.slice(-4)}`);
       console.log('Respuesta WHAPI:', response.data);
 
       return { success: true };
@@ -128,3 +137,10 @@ class WhatsAppService {
 }
 
 export default new WhatsAppService();
+
+/** Alertas internas (OMEGA, SOFTSERVE) por Thapi. Sin THAPI_URL o THAPI_TOKEN no manda nada. */
+export const alertasWhatsApp = new WhatsAppService({
+  url: process.env.THAPI_URL || undefined,
+  token: process.env.THAPI_URL ? (process.env.THAPI_TOKEN || '') : '',
+  nombre: 'THAPI_URL/THAPI_TOKEN',
+});
