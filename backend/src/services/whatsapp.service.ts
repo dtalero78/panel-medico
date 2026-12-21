@@ -16,7 +16,7 @@ class WhatsAppService {
   private readonly token: string;
   private readonly nombre: string;
   private readonly maxRetries = 3;
-  private readonly timeoutMs = 90000 // Thapi manda de a uno: puede tardar en llegar el turno; // 30 segundos
+  private readonly timeoutMs = 90000; // Thapi manda de a uno: puede tardar en llegar el turno
 
   constructor(opciones: { url?: string; token?: string; nombre?: string } = {}) {
     this.apiUrl = `${(opciones.url || 'https://gate.whapi.cloud').replace(/\/+$/, '')}/messages/text`;
@@ -89,7 +89,7 @@ class WhatsAppService {
       const shouldRetry = noLlego && attempt < this.maxRetries;
 
       if (shouldRetry) {
-        // Backoff exponencial: 2s, 4s, 8s
+        // Backoff exponencial (solo errores de conexión): 2s, 4s, 8s
         const backoffMs = Math.pow(2, attempt) * 1000;
         console.warn(
           `⚠️  Error en intento ${attempt}/${this.maxRetries}. ` +
