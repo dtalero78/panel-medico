@@ -14,15 +14,17 @@ import axios from 'axios';
 class WhatsAppService {
   private readonly apiUrl: string;
   private readonly token: string;
+  private readonly nombre: string;
   private readonly maxRetries = 3;
-  private readonly timeoutMs = 30000; // 30 segundos
+  private readonly timeoutMs = 90000 // Thapi manda de a uno: puede tardar en llegar el turno; // 30 segundos
 
   constructor(opciones: { url?: string; token?: string; nombre?: string } = {}) {
     this.apiUrl = `${(opciones.url || 'https://gate.whapi.cloud').replace(/\/+$/, '')}/messages/text`;
     this.token = opciones.token ?? process.env.WHAPI_TOKEN ?? '';
+    this.nombre = opciones.nombre || 'WHAPI_TOKEN';
 
     if (!this.token) {
-      console.warn(`⚠️  ${opciones.nombre || 'WHAPI_TOKEN'} no configurado - servicio de WhatsApp no disponible`);
+      console.warn(`⚠️  ${this.nombre} no configurado - servicio de WhatsApp no disponible`);
     }
   }
 
@@ -46,7 +48,7 @@ class WhatsAppService {
     attempt: number = 1
   ): Promise<{ success: boolean; error?: string }> {
     if (!this.token) {
-      console.error('❌ WHAPI_TOKEN no está configurado');
+      console.error(`❌ ${this.nombre} no está configurado`);
       return {
         success: false,
         error: 'Token de WhatsApp no configurado'
@@ -81,9 +83,10 @@ class WhatsAppService {
 
       return { success: true };
     } catch (error: any) {
-      const isTimeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
-      const is5xxError = error.response?.status >= 500 && error.response?.status < 600;
-      const shouldRetry = (isTimeout || is5xxError) && attempt < this.maxRetries;
+      // Solo se reintenta si el pedido no alcanzó a llegar (sin respuesta y error de conexión). Un
+      // timeout o un 5xx pueden llegar DESPUÉS de que el mensaje salió: reintentar lo duplicaría.
+      const noLlego = !error.response && ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(error.code);
+      const shouldRetry = noLlego && attempt < this.maxRetries;
 
       if (shouldRetry) {
         // Backoff exponencial: 2s, 4s, 8s
@@ -91,7 +94,7 @@ class WhatsAppService {
         console.warn(
           `⚠️  Error en intento ${attempt}/${this.maxRetries}. ` +
           `Reintentando en ${backoffMs / 1000}s... ` +
-          `(Razón: ${isTimeout ? 'Timeout' : `Error ${error.response?.status}`})`
+          `(Razón: ${error.code})`
         );
 
         await this.sleep(backoffMs);
