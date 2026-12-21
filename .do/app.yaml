@@ -36,6 +36,13 @@ services:
       - key: WHAPI_TOKEN
         scope: RUN_TIME
         type: SECRET
+      # Alertas OMEGA/SOFTSERVE por Thapi de BSL-PLATAFORMA2 (Whapi se desconectó, dic-2026).
+      - key: THAPI_URL
+        scope: RUN_TIME
+        value: https://bsl-plataforma.com/api/thapi
+      - key: THAPI_TOKEN
+        scope: RUN_TIME
+        type: SECRET
       - key: POSTGRES_HOST
         scope: RUN_TIME
         type: SECRET

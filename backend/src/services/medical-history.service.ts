@@ -1,5 +1,5 @@
 import historiaClinicaPostgresService from './historia-clinica-postgres.service';
-import whatsappService from './whatsapp.service';
+import { alertasWhatsApp as whatsappService } from './whatsapp.service'; // alertas internas: por Thapi
 import postgresService from './postgres.service';
 
 // Destinatarios de la alerta SST de OMEGA (WHAPI): Laura (573016862888) y 573202543077, los dos

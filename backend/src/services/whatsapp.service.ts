@@ -1,19 +1,30 @@
 import axios from 'axios';
 
 /**
- * Servicio para enviar mensajes de WhatsApp usando WHAPI API
+ * Servicio para enviar mensajes de WhatsApp de texto libre (API de Whapi).
+ *
+ * Dos instancias (dic-2026, Whapi se desconectó):
+ * - `alertasWhatsApp`: alertas internas (OMEGA, SOFTSERVE). Salen por Thapi, el dispositivo vinculado
+ *   de la 300 en BSL-PLATAFORMA2, que responde con la misma API: THAPI_URL
+ *   (https://bsl-plataforma.com/api/thapi) y THAPI_TOKEN.
+ * - la de siempre (default): la usa POST /api/video/whatsapp/send, que NO pide sesión. Se queda en
+ *   Whapi (desconectado) a propósito: conectada a Thapi, cualquiera podría mandar mensajes desde la
+ *   300 y hacer que WhatsApp la bloquee. Antes de moverla hay que ponerle autenticación.
  */
 class WhatsAppService {
-  private readonly apiUrl = 'https://gate.whapi.cloud/messages/text';
+  private readonly apiUrl: string;
   private readonly token: string;
+  private readonly nombre: string;
   private readonly maxRetries = 3;
-  private readonly timeoutMs = 30000; // 30 segundos
+  private readonly timeoutMs = 90000; // Thapi manda de a uno: puede tardar en llegar el turno
 
-  constructor() {
-    this.token = process.env.WHAPI_TOKEN || '';
+  constructor(opciones: { url?: string; token?: string; nombre?: string } = {}) {
+    this.apiUrl = `${(opciones.url || 'https://gate.whapi.cloud').replace(/\/+$/, '')}/messages/text`;
+    this.token = opciones.token ?? process.env.WHAPI_TOKEN ?? '';
+    this.nombre = opciones.nombre || 'WHAPI_TOKEN';
 
     if (!this.token) {
-      console.warn('⚠️  WHAPI_TOKEN no configurado - servicio de WhatsApp no disponible');
+      console.warn(`⚠️  ${this.nombre} no configurado - servicio de WhatsApp no disponible`);
     }
   }
 
@@ -37,7 +48,7 @@ class WhatsAppService {
     attempt: number = 1
   ): Promise<{ success: boolean; error?: string }> {
     if (!this.token) {
-      console.error('❌ WHAPI_TOKEN no está configurado');
+      console.error(`❌ ${this.nombre} no está configurado`);
       return {
         success: false,
         error: 'Token de WhatsApp no configurado'
@@ -48,7 +59,7 @@ class WhatsAppService {
     const cleanPhone = phone.startsWith('+') ? phone.substring(1) : phone;
 
     try {
-      console.log(`📱 Enviando WhatsApp a: ${cleanPhone} (intento ${attempt}/${this.maxRetries})`);
+      console.log(`📱 Enviando WhatsApp a: …${cleanPhone.slice(-4)} (intento ${attempt}/${this.maxRetries})`);
 
       const response = await axios.post(
         this.apiUrl,
@@ -67,22 +78,23 @@ class WhatsAppService {
         }
       );
 
-      console.log(`✅ WhatsApp enviado exitosamente a ${cleanPhone}`);
+      console.log(`✅ WhatsApp enviado exitosamente a …${cleanPhone.slice(-4)}`);
       console.log('Respuesta WHAPI:', response.data);
 
       return { success: true };
     } catch (error: any) {
-      const isTimeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
-      const is5xxError = error.response?.status >= 500 && error.response?.status < 600;
-      const shouldRetry = (isTimeout || is5xxError) && attempt < this.maxRetries;
+      // Solo se reintenta si el pedido no alcanzó a llegar (sin respuesta y error de conexión). Un
+      // timeout o un 5xx pueden llegar DESPUÉS de que el mensaje salió: reintentar lo duplicaría.
+      const noLlego = !error.response && ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(error.code);
+      const shouldRetry = noLlego && attempt < this.maxRetries;
 
       if (shouldRetry) {
-        // Backoff exponencial: 2s, 4s, 8s
+        // Backoff exponencial (solo errores de conexión): 2s, 4s, 8s
         const backoffMs = Math.pow(2, attempt) * 1000;
         console.warn(
           `⚠️  Error en intento ${attempt}/${this.maxRetries}. ` +
           `Reintentando en ${backoffMs / 1000}s... ` +
-          `(Razón: ${isTimeout ? 'Timeout' : `Error ${error.response?.status}`})`
+          `(Razón: ${error.code})`
         );
 
         await this.sleep(backoffMs);
@@ -128,3 +140,10 @@ class WhatsAppService {
 }
 
 export default new WhatsAppService();
+
+/** Alertas internas (OMEGA, SOFTSERVE) por Thapi. Sin THAPI_URL o THAPI_TOKEN no manda nada. */
+export const alertasWhatsApp = new WhatsAppService({
+  url: process.env.THAPI_URL || undefined,
+  token: process.env.THAPI_URL ? (process.env.THAPI_TOKEN || '') : '',
+  nombre: 'THAPI_URL/THAPI_TOKEN',
+});
