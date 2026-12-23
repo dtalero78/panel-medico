@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
 import apiService from '../services/api.service';
+import { PostincapacidadResumenModal, pideHistoriaClinica } from './PostincapacidadResumenModal';
+
+// Órdenes cuyo resumen ya se abrió solo. Vive fuera del componente porque abrir o cerrar el
+// análisis osteomuscular vuelve a montar el panel, y el modal no debe saltar otra vez.
+const resumenesAutoAbiertos = new Set<string>();
 
 // Antecedentes personales (27 campos)
 interface AntecedentesPersonales {
@@ -452,6 +457,23 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
   const [imc, setImc] = useState('');
   const [aiSuggestions, setAiSuggestions] = useState('');
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [isResumenOpen, setIsResumenOpen] = useState(false);
+
+  // Si el paciente subió su historia clínica, el resumen se abre solo al cargar el panel, igual
+  // que en la consulta virtual. Una vez por orden: si el médico lo cierra, no vuelve a saltar.
+  const pideHistoria = pideHistoriaClinica(data?.tipoExamen);
+  useEffect(() => {
+    if (!pideHistoria || resumenesAutoAbiertos.has(historiaId)) return;
+    let vigente = true;
+    apiService.getResumenPostincapacidad(historiaId)
+      .then((r) => {
+        if (!vigente || !r || !(r.hayDocumentos || r.resumen)) return;
+        resumenesAutoAbiertos.add(historiaId);
+        setIsResumenOpen(true);
+      })
+      .catch(() => { /* sin resumen: el botón sigue ahí */ });
+    return () => { vigente = false; };
+  }, [pideHistoria, historiaId]);
 
   useEffect(() => {
     loadMedicalHistory();
@@ -693,8 +715,20 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
   return (
     <div className="h-full flex flex-col bg-[#1f2c34] text-white">
       {/* Header fijo */}
-      <div className="flex items-center p-4 border-b border-gray-700 bg-[#1f2c34] sticky top-0 z-10">
+      <div className="flex items-center justify-between p-4 border-b border-gray-700 bg-[#1f2c34] sticky top-0 z-10">
         <h2 className="text-lg font-bold text-[#00a884]">Historia Clínica</h2>
+        {pideHistoria && (
+          <button
+            onClick={() => setIsResumenOpen(true)}
+            className="flex items-center gap-2 px-3 py-2 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700 transition"
+            title="Resumen de la historia clínica que subió el paciente"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+            Historia subida
+          </button>
+        )}
       </div>
 
       {/* Contenido scrollable */}
@@ -1305,6 +1339,17 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
           )}
         </button>
       </div>
+
+      {/* Resumen de la historia que subió el paciente */}
+      {pideHistoria && (
+        <PostincapacidadResumenModal
+          isOpen={isResumenOpen}
+          onClose={() => setIsResumenOpen(false)}
+          historiaId={historiaId}
+          paciente={[data.primerNombre, data.primerApellido].filter(Boolean).join(' ')}
+          tipoExamen={data.tipoExamen}
+        />
+      )}
     </div>
   );
 };
