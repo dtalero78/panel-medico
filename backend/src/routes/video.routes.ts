@@ -27,6 +27,8 @@ router.get('/events/connected-patients', videoController.getConnectedPatients);
 router.post('/whatsapp/send', videoController.sendWhatsApp);
 
 // Medical History
+// Resumen de la historia clínica que subió el paciente (lo arma BSL-PLATAFORMA2).
+router.get('/medical-history/:historiaId/resumen-postincapacidad', videoController.getResumenPostincapacidad);
 router.get('/medical-history/:historiaId', videoController.getMedicalHistory);
 router.post('/medical-history', videoController.updateMedicalHistory);
 

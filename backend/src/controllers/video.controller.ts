@@ -4,6 +4,10 @@ import { sessionTracker } from '../services/session-tracker.service';
 import whatsappService from '../services/whatsapp.service';
 import medicalHistoryService from '../services/medical-history.service';
 import openaiService from '../services/openai.service';
+import postincapacidadResumenService from '../services/postincapacidad-resumen.service';
+
+// Este panel solo atiende órdenes de BSL (no es multi-tenant como BSL-CONSULTAVIDEO).
+const TENANT_ID = 'bsl';
 
 class VideoController {
   /**
@@ -321,6 +325,20 @@ class VideoController {
         error: 'Failed to fetch medical history',
         message: error instanceof Error ? error.message : 'Unknown error',
       });
+    }
+  }
+
+  /**
+   * Resumen de la historia clínica que subió el paciente
+   * GET /api/video/medical-history/:historiaId/resumen-postincapacidad
+   */
+  async getResumenPostincapacidad(req: Request, res: Response): Promise<void> {
+    try {
+      const data = await postincapacidadResumenService.getResumen(req.params.historiaId, TENANT_ID);
+      res.status(200).json({ success: true, data });
+    } catch (error) {
+      console.error('Error fetching resumen postincapacidad:', error);
+      res.status(500).json({ error: 'Failed to fetch resumen postincapacidad' });
     }
   }
 
