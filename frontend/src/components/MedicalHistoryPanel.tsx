@@ -461,19 +461,25 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
 
   // Si el paciente subió su historia clínica, el resumen se abre solo al cargar el panel, igual
   // que en la consulta virtual. Una vez por orden: si el médico lo cierra, no vuelve a saltar.
-  const pideHistoria = pideHistoriaClinica(data?.tipoExamen);
+  // Sirve la historia de cualquier orden de la persona, sea cual sea el examen de esta.
+  const [tieneHistoria, setTieneHistoria] = useState(false);
+  const cargada = !!data;
+  const verHistoria = tieneHistoria || pideHistoriaClinica(data?.tipoExamen);
   useEffect(() => {
-    if (!pideHistoria || resumenesAutoAbiertos.has(historiaId)) return;
+    if (!cargada) return;
     let vigente = true;
     apiService.getResumenPostincapacidad(historiaId)
       .then((r) => {
-        if (!vigente || !r || !(r.hayDocumentos || r.resumen)) return;
+        const hay = !!r && (r.hayDocumentos || !!r.resumen);
+        if (!vigente) return;
+        setTieneHistoria(hay);
+        if (!hay || resumenesAutoAbiertos.has(historiaId)) return;
         resumenesAutoAbiertos.add(historiaId);
         setIsResumenOpen(true);
       })
-      .catch(() => { /* sin resumen: el botón sigue ahí */ });
+      .catch(() => { /* sin resumen: queda el botón si el examen pide la historia */ });
     return () => { vigente = false; };
-  }, [pideHistoria, historiaId]);
+  }, [cargada, historiaId]);
 
   useEffect(() => {
     loadMedicalHistory();
@@ -716,7 +722,7 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
       {/* Header fijo */}
       <div className="flex items-center justify-between p-4 border-b border-gray-700 bg-[#1f2c34] sticky top-0 z-10">
         <h2 className="text-lg font-bold text-[#00a884]">Historia Clínica</h2>
-        {pideHistoria && (
+        {verHistoria && (
           <button
             onClick={() => setIsResumenOpen(true)}
             className="flex items-center gap-2 px-3 py-2 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700 transition"
@@ -1340,7 +1346,7 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
       </div>
 
       {/* Resumen de la historia que subió el paciente */}
-      {pideHistoria && (
+      {verHistoria && (
         <PostincapacidadResumenModal
           isOpen={isResumenOpen}
           onClose={() => setIsResumenOpen(false)}

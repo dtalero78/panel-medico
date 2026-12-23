@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import apiService, { ResumenPostincapacidad, ResumenPostincapacidadData } from '../services/api.service';
+import apiService, { OrdenDelResumen, ResumenPostincapacidad, ResumenPostincapacidadData } from '../services/api.service';
 
 /**
  * Resumen de la historia que el paciente subió desde el link de WhatsApp (post-incapacidad,
@@ -372,10 +372,20 @@ const fechaHora = (iso: string | null) => {
   return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }).format(f);
 };
 
+const fechaCorta = (iso: string | null) => {
+  if (!iso) return '';
+  const f = new Date(iso);
+  if (isNaN(f.getTime())) return '';
+  return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', year: 'numeric' }).format(f);
+};
+const nombreOrden = (o?: OrdenDelResumen | null) =>
+  [String(o?.tipoExamen || '').trim() || 'Consulta', fechaCorta(o?.fecha || null)].filter(Boolean).join(' · ');
+
 export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, paciente, tipoExamen }: Props) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [datos, setDatos] = useState<ResumenPostincapacidadData | null>(null);
+  const [elegida, setElegida] = useState(0); // 0 = la principal; las demás son de otras órdenes
 
   useEffect(() => {
     if (!isOpen || !historiaId) return;
@@ -383,6 +393,7 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, pacie
     setIsLoading(true);
     setError(null);
     setDatos(null);
+    setElegida(0);
     apiService
       .getResumenPostincapacidad(historiaId)
       .then((d) => { if (vigente) setDatos(d); })
@@ -400,7 +411,15 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, pacie
 
   if (!isOpen) return null;
 
-  const r = datos?.resumen;
+  // Todas las historias de la persona: la de esta orden (o la más reciente) primero.
+  const historias = datos
+    ? [
+        ...(datos.resumen ? [{ resumen: datos.resumen, origen: datos.origen, completadoAt: datos.completadoAt, orden: datos.orden }] : []),
+        ...(datos.otros || []),
+      ]
+    : [];
+  const actual = historias[elegida] || null;
+  const r = actual?.resumen;
   let vacio: { ico: string; txt: string } | null = null;
   if (datos && !r) {
     vacio = !datos.disponible
@@ -413,7 +432,7 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, pacie
             ? { ico: '⚠️', txt: 'No se pudieron analizar los documentos que subió el paciente (por ejemplo, fotos que no se leen). Pídele que los envíe de nuevo.' }
             : datos.documentosSinEnviar > 0
               ? { ico: '📄', txt: 'El paciente subió documentos, pero todavía no los envió a análisis.' }
-              : { ico: '📭', txt: 'El paciente todavía no ha subido su historia clínica.' };
+              : { ico: '📭', txt: 'El paciente todavía no ha subido su historia clínica para esta consulta.' };
   }
 
   return (
@@ -430,8 +449,8 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, pacie
             <div className="flex flex-wrap gap-1.5 items-center mt-1.5 text-[13px] text-gray-400">
               {paciente && <span>{paciente}</span>}
               {tipoExamen && <Chip verde largo>{String(tipoExamen).trim()}</Chip>}
-              {datos?.origen === 'paciente' && <Chip>Subido por el paciente</Chip>}
-              {datos?.completadoAt && <span>Analizado {fechaHora(datos.completadoAt)}</span>}
+              {actual?.origen === 'paciente' && <Chip>Subido por el paciente</Chip>}
+              {actual?.completadoAt && <span>Analizado {fechaHora(actual.completadoAt)}</span>}
             </div>
           </div>
           <button onClick={onClose} className="w-9 h-9 flex-none rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white flex items-center justify-center transition" aria-label="Cerrar">
@@ -459,13 +478,37 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, pacie
 
           {r && !isLoading && (
             <>
-              <Resumen r={r} />
+              {historias.length > 1 && (
+                <div className="mb-3.5">
+                  <Titulo>Historias de esta persona</Titulo>
+                  <div className="flex flex-wrap gap-2">
+                    {historias.map((h, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setElegida(i)}
+                        aria-pressed={i === elegida}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${i === elegida ? 'bg-[#00a884] border-[#00a884] text-[#0b141a]' : 'bg-[#111b21] border-gray-700 text-gray-300 hover:text-white'}`}
+                      >
+                        {nombreOrden(h.orden)}{h.orden?.esEsta ? ' (esta consulta)' : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {actual?.orden && !actual.orden.esEsta && (
+                <div className="mb-3.5 bg-sky-500/10 border border-sky-500/30 rounded-lg px-3 py-2 text-sky-100 text-[13.5px]">
+                  Esta historia es de otra consulta de la misma persona: <b>{nombreOrden(actual.orden)}</b>.
+                  {datos?.fallo && ' Lo que subió para esta consulta no se pudo analizar (por ejemplo, fotos que no se leen): pídele que lo envíe de nuevo.'}
+                  {!datos?.enCurso && !!datos?.documentosSinEnviar && ' Para esta consulta subió documentos, pero todavía no los envió a análisis.'}
+                </div>
+              )}
+              <Resumen key={elegida} r={r} />
               <p className="text-xs text-gray-500 mt-4">
-                {datos?.enCurso ? 'Hay documentos nuevos en análisis; este resumen se actualizará. ' : ''}
-                {!datos?.enCurso && datos?.documentosSinEnviar
+                {datos?.enCurso ? 'Hay documentos nuevos en análisis; cuando terminen, vuelve a abrir esta ventana. ' : ''}
+                {!datos?.enCurso && datos?.documentosSinEnviar && actual?.orden?.esEsta !== false
                   ? `El paciente subió ${plural(datos.documentosSinEnviar, 'documento', 'documentos')} más que no ha enviado a análisis. `
                   : ''}
-                {datos?.fallo ? 'El último análisis de documentos nuevos falló. ' : ''}
+                {datos?.fallo && actual?.orden?.esEsta !== false ? 'El último análisis de documentos nuevos falló. ' : ''}
                 Las cifras se calculan de los soportes; los puntos a verificar no prueban nada por sí solos: el concepto es del médico.
               </p>
             </>
