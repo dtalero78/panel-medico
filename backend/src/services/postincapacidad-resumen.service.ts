@@ -99,7 +99,7 @@ class PostincapacidadResumenService {
     const listo = propias.find(tieneResultado) || conAlgo.find(tieneResultado) || null;
     const ultimo = propias[0] || null;
     const enCurso = conAlgo.some(corriendo);
-    const fallo = !!ultimo && !enCurso && !corriendo(ultimo)
+    const fallo = !!ultimo && !propias.some(corriendo)
       && ['error', 'interrumpido', 'procesando', 'en_cola'].includes(ultimo.estado);
 
     // Las historias de sus demás órdenes: la más nueva de cada una.
