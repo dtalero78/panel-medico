@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import apiService from '../services/api.service';
 import { PostincapacidadResumenModal, pideHistoriaClinica } from './PostincapacidadResumenModal';
 
-// Órdenes cuyo resumen ya se abrió solo. Vive fuera del componente porque abrir o cerrar el
-// análisis osteomuscular vuelve a montar el panel, y el modal no debe saltar otra vez.
+// Órdenes cuyo resumen ya se abrió solo. Vive fuera del componente para que el modal no salte
+// otra vez si el panel se vuelve a montar (salir y volver a entrar a la consulta).
 const resumenesAutoAbiertos = new Set<string>();
 
 // Antecedentes personales (27 campos)
@@ -606,7 +606,6 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
       const suggestions = await apiService.generateAISuggestions(patientData);
       setAiSuggestions(suggestions);
     } catch (err: any) {
-      setError(err.message || 'Error al generar sugerencias con IA');
       console.error('Error generating AI suggestions:', err);
       alert('Error al generar sugerencias con IA');
     } finally {
@@ -656,9 +655,9 @@ export const MedicalHistoryPanel = ({ historiaId, onAppendToObservaciones }: Med
 
       alert('Historia clínica guardada exitosamente');
     } catch (err: any) {
-      setError(err.message || 'Error al guardar historia clínica');
       console.error('Error saving medical history:', err);
-      alert('Error al guardar historia clínica');
+      // No usar setError: esa pantalla reemplaza el formulario y se perdería lo escrito.
+      alert('No se pudo guardar la historia clínica. Lo que escribió sigue en pantalla: intente guardar de nuevo.');
     } finally {
       setIsSaving(false);
     }

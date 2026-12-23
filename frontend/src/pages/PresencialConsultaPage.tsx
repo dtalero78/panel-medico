@@ -120,16 +120,6 @@ export const PresencialConsultaPage = () => {
                   />
                 </div>
               </div>
-
-              {/* Panel lateral - Historia clínica (450px) */}
-              <div className="w-[450px] border-l border-gray-700 flex-shrink-0 overflow-hidden">
-                <MedicalHistoryPanel
-                  historiaId={historiaIdParam || consultaId}
-                  onAppendToObservaciones={(appendFn) => {
-                    appendToObservacionesRef.current = appendFn;
-                  }}
-                />
-              </div>
             </>
           ) : (
             <>
@@ -152,18 +142,25 @@ export const PresencialConsultaPage = () => {
                   </p>
                 </div>
               </div>
-
-              {/* Panel principal - Historia clínica (ocupa el resto del espacio) */}
-              <div className="flex-1 overflow-hidden">
-                <MedicalHistoryPanel
-                  historiaId={historiaIdParam || consultaId}
-                  onAppendToObservaciones={(appendFn) => {
-                    appendToObservacionesRef.current = appendFn;
-                  }}
-                />
-              </div>
             </>
           )}
+
+          {/* Historia clínica: una sola instancia para los dos layouts. Si cada layout tuviera la
+              suya, abrir o cerrar la cámara la volvería a montar y se perdería lo escrito sin guardar. */}
+          <div
+            className={
+              showPosturalAnalysis
+                ? 'w-[450px] border-l border-gray-700 flex-shrink-0 overflow-hidden'
+                : 'flex-1 overflow-hidden'
+            }
+          >
+            <MedicalHistoryPanel
+              historiaId={historiaIdParam || consultaId}
+              onAppendToObservaciones={(appendFn) => {
+                appendToObservacionesRef.current = appendFn;
+              }}
+            />
+          </div>
         </div>
       </div>
     );
