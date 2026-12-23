@@ -23,11 +23,20 @@ export interface ResumenPostincapacidad {
   alertasTotal: number;
 }
 
+// De qué orden es un resumen: la historia se muestra en todas las órdenes de la persona.
+export interface OrdenDelResumen {
+  esEsta: boolean;
+  fecha: string | null;
+  tipoExamen: string | null;
+}
+
 export interface ResumenPostincapacidadData {
   disponible: boolean;
   resumen: ResumenPostincapacidad | null;
   origen: string | null;
   completadoAt: string | null;
+  orden?: OrdenDelResumen | null;
+  otros?: { resumen: ResumenPostincapacidad; origen: string | null; completadoAt: string | null; orden: OrdenDelResumen }[];
   enCurso: boolean;
   fallo: boolean;
   documentosSinEnviar: number;
